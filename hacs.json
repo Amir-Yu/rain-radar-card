@@ -1,0 +1,6 @@
+{
+  "name": "Rain Radar Card",
+  "filename": "rain-radar-card.js",
+  "homeassistant": "2024.8.0",
+  "render_readme": true
+}
