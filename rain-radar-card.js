@@ -99,12 +99,11 @@ bdi { unicode-bidi: isolate; }
 .walks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; }
 .walk { display: contents; }
 .walk .k { color: var(--secondary-text-color, #727272); }
-.walk .v { text-align: end; }
+.walk .v { text-align: start; }   /* next to its label, not pushed to the far edge */
 .nw { white-space: nowrap; }
 @container (max-width: 320px) {
   .walks { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .walk .k { font-size: .85em; margin-top: 4px; }
-  .walk .v { text-align: start; }
 }
 .cur { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
 .cur .big { font-size: 1.6em; white-space: nowrap; }
@@ -124,9 +123,14 @@ bdi { unicode-bidi: isolate; }
 
 // "tomorrow 01:15 – 08:45+ (7 h 30 min+)" → two no-wrap chunks, so a line break can only
 // fall between the time range and the duration, never inside either.
+// Each chunk gets an explicit direction from its own text (Hebrew → rtl), so a Hebrew
+// "עכשיו – 19:40" isn't laid out left-to-right.
+const dirOf = s => /[\u0590-\u05FF]/.test(s) ? 'rtl' : 'ltr';
 function walkText(text) {
-  const m = /^(.*\S)\s+(\([^()]*\))$/.exec(String(text ?? ''));
-  return m ? `<bdi class="nw">${esc(m[1])}</bdi> <bdi class="nw">${esc(m[2])}</bdi>` : esc(text);
+  const str = String(text ?? '');
+  const m = /^(.*\S)\s+(\([^()]*\))$/.exec(str);
+  const chunk = c => `<bdi class="nw" dir="${dirOf(c)}">${esc(c)}</bdi>`;
+  return m ? `${chunk(m[1])} ${chunk(m[2])}` : `<bdi dir="${dirOf(str)}">${esc(str)}</bdi>`;
 }
 
 function esc(s) {
@@ -150,7 +154,7 @@ export function renderCard(model, cfg, lang) {
   }
   if (model.walks.length) {
     p.push(`<div class="sec"><h4>${t.walks}</h4><div class="walks">` + model.walks.map(w =>
-      `<div class="walk"><span class="k"><bdi>${esc(w.label)}</bdi></span><span class="v"><bdi>${walkText(w.text)}</bdi></span></div>`).join('') + '</div></div>');
+      `<div class="walk"><span class="k"><bdi>${esc(w.label)}</bdi></span><span class="v">${walkText(w.text)}</span></div>`).join('') + '</div></div>');
   }
   if (cfg.show_current !== false && model.current) {
     const c = model.current;
