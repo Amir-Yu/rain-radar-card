@@ -2,6 +2,11 @@
 
 A Home Assistant dashboard card for Israel's rain nowcast. It shows when rain starts or stops at home, 6 hours of rain bars (radar solid, model hatched), dry windows to walk in, current conditions and the next hours. It follows your theme (light/dark) and switches to Hebrew right-to-left when HA's language is Hebrew.
 
+<p>
+<img src="images/card-light.png" alt="Rain Radar Card, light theme" width="360">
+<img src="images/card-dark.png" alt="Rain Radar Card, dark theme" width="360">
+</p>
+
 **It needs the [Israeli Weather Radar add-on](https://github.com/Amir-Yu/israeliWeather2day)**, which creates `sensor.rain_radar_summary`. The card only displays that sensor; it makes no network requests of its own.
 
 ## Install (HACS)
@@ -31,6 +36,8 @@ entity: sensor.rain_radar_summary
 | `show_hourly` | `true` | Next hours strip |
 
 ## Notes
+
+The screenshots use sample data for the Tel Aviv coast.
 
 - Bars: solid = radar nowcast (next ~1 h), hatched = Open-Meteo model. Height = intensity (light < 2.5 mm/h, moderate < 10, heavy above).
 - In Hebrew, the card's labels are translated; the headline and dry-window text come from the add-on and are English for now.
