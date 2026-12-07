@@ -1,7 +1,7 @@
 // Rain Radar Lovelace card: standalone vanilla ES module, no build step.
 const T = {
-  en: { unavailable: 'Unavailable', walks: 'Walk windows', hourly: 'Next hours', feels: '', humidity: 'Humidity', wind: 'Wind', gust: 'Gust', uv: 'UV', radar: 'Radar', model: 'Model', attribution: 'IMS · Open-Meteo', now: 'Now', notFound: 'Entity not found: ', kmh: 'km/h' },
-  he: { unavailable: 'לא זמין', walks: 'חלונות הליכה', hourly: 'שעות הקרובות', humidity: 'לחות', wind: 'רוח', gust: 'משבים', uv: 'UV', radar: 'מכ״ם', model: 'מודל', attribution: 'IMS · Open-Meteo', now: 'עכשיו', notFound: 'הישות לא נמצאה: ', kmh: 'קמ״ש' },
+  en: { title: 'Rain radar', unavailable: 'Unavailable', walks: 'Walk windows', hourly: 'Next hours', feels: '', humidity: 'Humidity', wind: 'Wind', gust: 'Gust', uv: 'UV', radar: 'Radar', model: 'Model', attribution: 'IMS · Open-Meteo', now: 'Now', notFound: 'Entity not found: ', kmh: 'km/h' },
+  he: { title: 'מכ״ם גשם', unavailable: 'לא זמין', walks: 'חלונות הליכה', hourly: 'שעות הקרובות', humidity: 'לחות', wind: 'רוח', gust: 'משבים', uv: 'UV', radar: 'מכ״ם', model: 'מודל', attribution: 'IMS · Open-Meteo', now: 'עכשיו', notFound: 'הישות לא נמצאה: ', kmh: 'קמ״ש' },
 };
 
 export function levelOf(rateMmH) {
@@ -137,7 +137,9 @@ export function renderCard(model, cfg, lang) {
   const t = T[lang] || T.en;
   const rtl = lang === 'he';
   const p = [];
-  if (cfg.title) p.push(`<div class="title">${esc(cfg.title)}</div>`);
+  // No title set → a heading in the HA language; title: false (or "") hides it
+  const title = cfg.title === undefined || cfg.title === null ? t.title : cfg.title;
+  if (title) p.push(`<div class="title">${esc(title)}</div>`);
   p.push(`<div class="headline"><bdi>${esc(model.headline)}</bdi></div>`);
   if (model.detail) p.push(`<div class="detail"><bdi>${esc(model.detail)}</bdi></div>`);
   if (cfg.show_bars !== false && model.bars.length) {

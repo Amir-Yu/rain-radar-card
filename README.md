@@ -30,7 +30,7 @@ entity: sensor.rain_radar_summary
 | Option | Default | What it does |
 |---|---|---|
 | `entity` | (required) | The add-on's summary sensor |
-| `title` | none | Heading above the card |
+| `title` | "Rain radar" / "מכ״ם גשם" (follows the HA language) | Heading above the card. Leave it out to get the translated default; `false` hides it |
 | `show_bars` | `true` | The 6-hour rain bars |
 | `show_current` | `true` | Current conditions from the nearest IMS town |
 | `show_hourly` | `true` | Next hours strip |

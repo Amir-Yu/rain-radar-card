@@ -95,3 +95,13 @@ test('he-IL renders RTL, skips re-render for same state, falls back on error', a
   el.hass = { locale: { language: 'en' }, states: { 'sensor.rain_radar_summary': bad } };
   assert.match(el.shadowRoot.innerHTML, /Unavailable/);
 });
+
+test('title: localized default, custom, hidden', async () => {
+  const { renderCard } = await import('../rain-radar-card.js');
+  const m = cardModel(fx, now, 'he');
+  assert.match(renderCard(m, {}, 'he'), /<div class="title">מכ״ם גשם<\/div>/);
+  assert.match(renderCard(m, {}, 'en'), /<div class="title">Rain radar<\/div>/);
+  assert.match(renderCard(m, { title: 'My rain' }, 'he'), /<div class="title">My rain<\/div>/);
+  assert.doesNotMatch(renderCard(m, { title: false }, 'he'), /class="title"/);
+  assert.doesNotMatch(renderCard(m, { title: '' }, 'en'), /class="title"/);
+});
