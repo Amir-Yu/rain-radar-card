@@ -93,15 +93,41 @@ bdi { unicode-bidi: isolate; }
 .legend i.m { background-image: repeating-linear-gradient(45deg, transparent 0 3px, var(--card-background-color, #fff) 3px 5px); }
 .sec { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--divider-color, #e0e0e0); }
 .sec h4 { margin: 0 0 4px; font-size: .85em; font-weight: 500; color: var(--secondary-text-color, #727272); }
-.walk { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; }
-.walk span:first-child { color: var(--secondary-text-color, #727272); }
-.cur { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.cur .big { font-size: 1.6em; }
-.cur .meta { color: var(--secondary-text-color, #727272); font-size: .85em; }
-.hourly { display: flex; gap: 4px; flex-wrap: wrap; }
-.hourly div { flex: 1 1 40px; min-width: 40px; text-align: center; font-size: .85em; }
+.root { container-type: inline-size; }
+/* Walk windows: a label column and a value column; the value wraps only between
+   the time range and the duration. On narrow cards the value goes under its label. */
+.walks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; }
+.walk { display: contents; }
+.walk .k { color: var(--secondary-text-color, #727272); }
+.walk .v { text-align: end; }
+.nw { white-space: nowrap; }
+@container (max-width: 320px) {
+  .walks { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .walk .k { font-size: .85em; margin-top: 4px; }
+  .walk .v { text-align: start; }
+}
+.cur { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+.cur .big { font-size: 1.6em; white-space: nowrap; }
+/* Each "Humidity 61%"-style item stays whole; lines break only after a " · " */
+.cur .meta { flex: 1 1 160px; min-width: 0; color: var(--secondary-text-color, #727272); font-size: .85em; }
+.cur .meta > span { white-space: nowrap; }
+/* Hours: always one row of equal columns (never wraps); scrolls only if there are too many */
+.hourly { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(34px, 1fr); gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.hourly::-webkit-scrollbar { display: none; }
+.hourly > div { text-align: center; font-size: .85em; white-space: nowrap; }
+@container (max-width: 320px) {
+  .hourly > div { font-size: .75em; }
+  .cur .meta { flex-basis: 100%; }      /* conditions go under the temperature */
+}
 .attr { margin-top: 10px; font-size: .75em; color: var(--secondary-text-color, #727272); text-align: end; }
 `;
+
+// "tomorrow 01:15 – 08:45+ (7 h 30 min+)" → two no-wrap chunks, so a line break can only
+// fall between the time range and the duration, never inside either.
+function walkText(text) {
+  const m = /^(.*\S)\s+(\([^()]*\))$/.exec(String(text ?? ''));
+  return m ? `<bdi class="nw">${esc(m[1])}</bdi> <bdi class="nw">${esc(m[2])}</bdi>` : esc(text);
+}
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -121,8 +147,8 @@ export function renderCard(model, cfg, lang) {
     p.push(`<div class="legend"><i></i>${t.radar} <i class="m"></i>${t.model}</div>`);
   }
   if (model.walks.length) {
-    p.push(`<div class="sec"><h4>${t.walks}</h4>` + model.walks.map(w =>
-      `<div class="walk"><span><bdi>${esc(w.label)}</bdi></span><span><bdi>${esc(w.text)}</bdi></span></div>`).join('') + '</div>');
+    p.push(`<div class="sec"><h4>${t.walks}</h4><div class="walks">` + model.walks.map(w =>
+      `<div class="walk"><span class="k"><bdi>${esc(w.label)}</bdi></span><span class="v"><bdi>${walkText(w.text)}</bdi></span></div>`).join('') + '</div></div>');
   }
   if (cfg.show_current !== false && model.current) {
     const c = model.current;
@@ -132,7 +158,8 @@ export function renderCard(model, cfg, lang) {
     m.push(`<span>${t.wind} <bdi>${esc(c.wind)} ${t.kmh}</bdi></span>`);
     m.push(`<span>${t.gust} <bdi>${esc(c.gust)}</bdi></span>`);
     m.push(`<span>${t.uv} <bdi>${esc(c.uv)}</bdi></span>`);
-    p.push(`<div class="sec"><div class="cur"><span class="big"><bdi>${c.icon} ${esc(c.temp)}°</bdi></span><span class="meta">${m.join(' · ')}</span></div></div>`);
+    const meta = m.map((x, i) => i < m.length - 1 ? x.replace(/<\/span>$/, ' ·</span>') : x).join(' ');
+    p.push(`<div class="sec"><div class="cur"><span class="big"><bdi>${c.icon} ${esc(c.temp)}°</bdi></span><span class="meta">${meta}</span></div></div>`);
   }
   if (cfg.show_hourly !== false && model.hourly.length) {
     p.push(`<div class="sec"><h4>${t.hourly}</h4><div class="hourly">` + model.hourly.map(h =>
