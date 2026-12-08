@@ -22,11 +22,14 @@ Or by hand in HACS:
 
 ## Add the card
 
-Edit a dashboard → **Add card** → search **Rain Radar**, or paste:
+Edit a dashboard → **Add card** → search **Rain Radar**. Both cards show a live preview in the card picker, start with every option filled in, and have a visual editor (the code editor works too). Or paste:
 
 ```yaml
 type: custom:rain-radar-card
 entity: sensor.rain_radar_summary
+show_bars: true
+show_current: true
+show_hourly: true
 ```
 
 | Option | Default | What it does |
@@ -49,6 +52,14 @@ It loads the map through Home Assistant's own login (ingress), so it needs no op
 
 ```yaml
 type: custom:rain-radar-map-card
+entity: sensor.rain_radar_summary
+height: 240
+zoom: 8
+theme: auto
+play: true
+timeline: true
+timeline_layout: compact
+time_format: relative
 ```
 
 | Option | Default | What it does |
@@ -57,14 +68,16 @@ type: custom:rain-radar-map-card
 | `height` | `240` | Map height in px (masonry dashboards). In a sections dashboard, resize the card instead |
 | `zoom` | `8` | Map zoom |
 | `lat`, `lng` | HA's Home location | Map centre |
-| `theme` | follows HA | `light` or `dark` to force one |
+| `theme` | `auto` (follows HA) | `light` or `dark` to force one |
 | `play` | `true` | `false` starts paused |
 | `timeline` | `true` | `false` starts with the timeline collapsed (the frame time is hidden) |
+| `timeline_layout` | `compact` | Timeline in small tiles: `compact` (time beside the strip, buttons below), `stacked` (time and layer tags on top), `row` (buttons, time and tags in one row), `minimal` (only ‹ ▶ ›). Needs add-on 1.6.3+ |
+| `time_format` | `relative` | `relative` (Now, −10 min, +20 min), `time` (19:40) or `date` (Dec 8, 19:40). The full date is always on hover. Needs add-on 1.6.3+ |
 | `entity` | `sensor.rain_radar_summary` | The sensor the add-on slug is read from |
 | `addon` | from the sensor | The add-on slug (e.g. `a0d7b954_israeli_weather`), if the sensor isn't available |
 | `url` | | Skip ingress and load this URL instead, e.g. the add-on's port 8443 page. Its own query parameters win |
 
-In tiles under 420 px wide, the map drops the locate and refresh buttons and the layer tag so the time stays readable. The page refreshes itself.
+Layer tags show only when they fit whole. In the `row` layout, tiles under 420 px wide also drop the locate and refresh buttons. The page refreshes itself.
 
 If the card says it can't open the map, the message shows Home Assistant's reason. For a non-admin user this usually means the add-on is older than 1.6.0.
 

@@ -105,7 +105,19 @@ test('map card registers and needs no entity', async () => {
   assert.ok(reg['rain-radar-card'], 'the nowcast card is still there');
   const el = new El();
   el.setConfig({});
-  assert.deepEqual(El.getStubConfig(), {});
+  assert.deepEqual(El.getStubConfig({ states: {} }),
+    { entity: 'sensor.rain_radar_summary', height: 240, zoom: 8, theme: 'auto', play: true, timeline: true,
+      timeline_layout: 'compact', time_format: 'relative' });
+  assert.ok(reg['rain-radar-map-card-editor'] && reg['rain-radar-card-editor'], 'both editors registered');
+  assert.equal(typeof El.getConfigElement, 'function');
+  assert.ok(window.customCards.every(c => c.preview === true), 'card picker shows a live preview');
   assert.equal(el.getCardSize(), 6);
   assert.ok(window.customCards.some(c => c.type === 'rain-radar-map-card'));
+});
+
+test('map params: timeline layout and time label pass through, unknown values dropped', () => {
+  const p = mapParams(hass(), { timeline_layout: 'stacked', time_format: 'time' });
+  assert.equal(p.get('tl'), 'stacked'); assert.equal(p.get('time'), 'time');
+  const q = mapParams(hass(), { timeline_layout: 'huge', time_format: 'x' });
+  assert.equal(q.has('tl'), false); assert.equal(q.has('time'), false);
 });

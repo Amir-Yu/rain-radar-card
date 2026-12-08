@@ -185,7 +185,8 @@ if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined')
     }
     set hass(hass) { this._hass = hass; this._render(); }
     getCardSize() { return 4; }
-    static getStubConfig() { return { entity: 'sensor.rain_radar_summary' }; }
+    static getStubConfig(hass) { return stubConfig('nowcast', hass); }
+    static getConfigElement() { return document.createElement('rain-radar-card-editor'); }
     _render() {
       if (!this._cfg || !this._hass) return;
       const loc = this._hass.locale;
@@ -205,7 +206,7 @@ if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined')
   }
   if (!customElements.get('rain-radar-card')) customElements.define('rain-radar-card', RainRadarCard);
   window.customCards = window.customCards || [];
-  if (!window.customCards.some(c => c.type === 'rain-radar-card')) window.customCards.push({ type: 'rain-radar-card', name: 'Rain Radar', description: 'Rain nowcast from sensor.rain_radar_summary', documentationURL: 'https://github.com/Amir-Yu/rain-radar-card' });
+  if (!window.customCards.some(c => c.type === 'rain-radar-card')) window.customCards.push({ type: 'rain-radar-card', name: 'Rain Radar', description: 'Rain nowcast from sensor.rain_radar_summary', preview: true, documentationURL: 'https://github.com/Amir-Yu/rain-radar-card' });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -230,6 +231,9 @@ export function addonSlugOf(hass, cfg = {}) {
   return a ? String(a) : null;
 }
 
+export const TL_LAYOUTS = ['compact', 'stacked', 'row', 'minimal'];
+export const TIME_FORMATS = ['relative', 'time', 'date'];
+
 // URL parameters for the map page: a pure viewer, centred on Home, following HA's theme.
 export function mapParams(hass, cfg = {}) {
   const c = (hass && hass.config) || {};
@@ -241,6 +245,8 @@ export function mapParams(hass, cfg = {}) {
   if (lat !== null && lng !== null) { p.set('lat', lat.toFixed(4)); p.set('lng', lng.toFixed(4)); }
   p.set('zoom', String(num(cfg.zoom) ?? 8));
   if (cfg.timeline === false) p.set('timeline', '0');
+  if (TL_LAYOUTS.includes(cfg.timeline_layout)) p.set('tl', cfg.timeline_layout);
+  if (TIME_FORMATS.includes(cfg.time_format)) p.set('time', cfg.time_format);
   return p;
 }
 
@@ -296,7 +302,8 @@ const EXPAND_ICON = '<svg viewBox="0 0 24 24"><path d="M10,21V19H6.41L10.91,14.5
 if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined') {
   class RainRadarMapCard extends HTMLElement {
     constructor() { super(); this.attachShadow({ mode: 'open' }); this._cfg = null; }
-    static getStubConfig() { return {}; }
+    static getStubConfig(hass) { return stubConfig('map', hass); }
+    static getConfigElement() { return document.createElement('rain-radar-map-card-editor'); }
     setConfig(config) {
       this._cfg = { ...(config || {}) };
       clearInterval(this._timer); this._timer = null;
@@ -402,5 +409,155 @@ if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined')
   }
   if (!customElements.get('rain-radar-map-card')) customElements.define('rain-radar-map-card', RainRadarMapCard);
   window.customCards = window.customCards || [];
-  if (!window.customCards.some(c => c.type === 'rain-radar-map-card')) window.customCards.push({ type: 'rain-radar-map-card', name: 'Rain Radar Map', description: 'Live rain radar map from the Israeli Weather Radar add-on', preview: false, documentationURL: 'https://github.com/Amir-Yu/rain-radar-card' });
+  if (!window.customCards.some(c => c.type === 'rain-radar-map-card')) window.customCards.push({ type: 'rain-radar-map-card', name: 'Rain Radar Map', description: 'Live rain radar map from the Israeli Weather Radar add-on', preview: true, documentationURL: 'https://github.com/Amir-Yu/rain-radar-card' });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Visual editors (HA's own ha-form) and the starting config both cards get from the card picker.
+// ---------------------------------------------------------------------------------------------
+const ED = {
+  en: { entity: 'Summary sensor', title: 'Title', hide_title: 'Hide title', show_bars: 'Rain bars (6 hours)',
+        show_current: 'Current conditions', show_hourly: 'Next hours', height: 'Height (px)', zoom: 'Zoom',
+        theme: 'Theme', play: 'Play the loop on load', timeline: 'Show the timeline', advanced: 'Advanced',
+        lat: 'Latitude', lng: 'Longitude', addon: 'Add-on slug', url: 'Map URL',
+        auto: 'Follow Home Assistant', light: 'Light', dark: 'Dark',
+        timeline_layout: 'Timeline layout (small tiles)', time_format: 'Time label',
+        tl_compact: 'Compact: time beside the strip, buttons below', tl_stacked: 'Stacked: time and layers on top',
+        tl_row: 'Single row: buttons, time and layers together', tl_minimal: 'Minimal: only ‹ ▶ ›',
+        tf_relative: 'Relative (−10 min)', tf_time: 'Time (19:40)', tf_date: 'Date and time (Dec 8, 19:40)',
+        h_title: 'Empty: "Rain radar" in the HA language', h_height: 'Masonry dashboards. In a sections dashboard, resize the card instead',
+        h_latlng: 'Empty: your Home location', h_addon: 'Empty: read from the summary sensor', h_url: 'Skips ingress, e.g. the add-on\'s port 8443 page' },
+  he: { entity: 'חיישן סיכום', title: 'כותרת', hide_title: 'הסתר כותרת', show_bars: 'עמודות גשם (6 שעות)',
+        show_current: 'תנאים נוכחיים', show_hourly: 'השעות הקרובות', height: 'גובה (פיקסלים)', zoom: 'זום',
+        theme: 'ערכת נושא', play: 'הפעל את האנימציה בטעינה', timeline: 'הצג את ציר הזמן', advanced: 'מתקדם',
+        lat: 'קו רוחב', lng: 'קו אורך', addon: 'מזהה התוסף', url: 'כתובת המפה',
+        auto: 'לפי Home Assistant', light: 'בהיר', dark: 'כהה',
+        timeline_layout: 'פריסת ציר הזמן (כרטיסים קטנים)', time_format: 'תצוגת הזמן',
+        tl_compact: 'קומפקטי: הזמן ליד הפס, הכפתורים מתחת', tl_stacked: 'מוערם: הזמן והשכבות למעלה',
+        tl_row: 'שורה אחת: כפתורים, זמן ושכבות יחד', tl_minimal: 'מינימלי: רק ‹ ▶ ›',
+        tf_relative: 'יחסי (‎−10 דק׳)', tf_time: 'שעה (19:40)', tf_date: 'תאריך ושעה (Dec 8, 19:40)',
+        h_title: 'ריק: "מכ״ם גשם" בשפת HA', h_height: 'בלוחות masonry. בלוח sections משנים את גודל הכרטיס',
+        h_latlng: 'ריק: מיקום הבית', h_addon: 'ריק: נקרא מחיישן הסיכום', h_url: 'עוקף את ingress, למשל עמוד התוסף בפורט 8443' },
+};
+
+const DEFAULTS = {
+  nowcast: { show_bars: true, show_current: true, show_hourly: true },
+  map: { height: 240, zoom: 8, theme: 'auto', play: true, timeline: true, timeline_layout: 'compact', time_format: 'relative' },
+};
+
+// The summary sensor in this HA: the default name, else any sensor carrying the add-on's `addon` attribute.
+export function findSummary(hass) {
+  const st = (hass && hass.states) || {};
+  if (st[DEFAULT_SUMMARY]) return DEFAULT_SUMMARY;
+  return Object.keys(st).find(id => id.startsWith('sensor.') && st[id] && st[id].attributes && st[id].attributes.addon) || DEFAULT_SUMMARY;
+}
+
+// What a new card starts with: every option at its default, so the YAML shows what can be set.
+export function stubConfig(kind, hass) {
+  return { entity: findSummary(hass), ...DEFAULTS[kind] };
+}
+
+export function editorSchema(kind, lang = 'en') {
+  const t = ED[lang] || ED.en;
+  const titleRow = { type: 'grid', name: '', schema: [{ name: 'title', selector: { text: {} } }, { name: 'hide_title', selector: { boolean: {} } }] };
+  if (kind === 'nowcast') {
+    return [
+      { name: 'entity', required: true, selector: { entity: { domain: 'sensor' } } },
+      titleRow,
+      { type: 'grid', name: '', schema: ['show_bars', 'show_current', 'show_hourly'].map(name => ({ name, selector: { boolean: {} } })) },
+    ];
+  }
+  return [
+    { name: 'entity', selector: { entity: { domain: 'sensor' } } },
+    titleRow,
+    { type: 'grid', name: '', schema: [
+      { name: 'height', selector: { number: { min: 120, max: 1000, step: 10, mode: 'box', unit_of_measurement: 'px' } } },
+      { name: 'zoom', selector: { number: { min: 4, max: 14, step: 1, mode: 'slider' } } },
+    ] },
+    { name: 'theme', selector: { select: { mode: 'dropdown', options: ['auto', 'light', 'dark'].map(value => ({ value, label: t[value] })) } } },
+    { type: 'grid', name: '', schema: [{ name: 'play', selector: { boolean: {} } }, { name: 'timeline', selector: { boolean: {} } }] },
+    { name: 'timeline_layout', selector: { select: { mode: 'dropdown', options: TL_LAYOUTS.map(value => ({ value, label: t['tl_' + value] })) } } },
+    { name: 'time_format', selector: { select: { mode: 'dropdown', options: TIME_FORMATS.map(value => ({ value, label: t['tf_' + value] })) } } },
+    { type: 'expandable', name: '', flatten: true, title: t.advanced, schema: [
+      { type: 'grid', name: '', schema: [
+        { name: 'lat', selector: { number: { mode: 'box', step: 'any', min: -90, max: 90 } } },
+        { name: 'lng', selector: { number: { mode: 'box', step: 'any', min: -180, max: 180 } } },
+      ] },
+      { name: 'addon', selector: { text: {} } },
+      { name: 'url', selector: { text: {} } },
+    ] },
+  ];
+}
+
+// Config → form values: defaults filled in, and `title: false` shown as the "Hide title" switch.
+export function editorData(kind, cfg = {}) {
+  const d = { ...DEFAULTS[kind], ...cfg };
+  if (kind === 'map' && !d.entity) d.entity = DEFAULT_SUMMARY;
+  d.hide_title = cfg.title === false;
+  d.title = typeof cfg.title === 'string' ? cfg.title : '';
+  return d;
+}
+
+// Form values → config. An empty title means the translated default; empty optional fields are dropped.
+export function editorConfig(kind, cfg = {}, value = {}) {
+  const out = { ...cfg, ...value };
+  delete out.hide_title;
+  if (value.hide_title) out.title = false;
+  else if (typeof value.title === 'string' && value.title.trim()) out.title = value.title;
+  else delete out.title;
+  for (const k of ['lat', 'lng', 'addon', 'url']) {
+    if (out[k] === '' || out[k] === null || out[k] === undefined || (typeof out[k] === 'number' && !Number.isFinite(out[k]))) delete out[k];
+  }
+  return out;
+}
+
+// ha-form is HA's lazy-loaded element: a built-in card's editor pulls it in.
+async function loadHaForm() {
+  if (customElements.get('ha-form')) return true;
+  try {
+    const helpers = await window.loadCardHelpers();
+    const c = await helpers.createCardElement({ type: 'entities', entities: [] });
+    if (c && c.constructor && c.constructor.getConfigElement) await c.constructor.getConfigElement();
+  } catch (e) { /* fall through to waiting */ }
+  return Promise.race([customElements.whenDefined('ha-form').then(() => true), new Promise(r => setTimeout(() => r(false), 5000))]);
+}
+
+if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined') {
+  class RainRadarEditor extends HTMLElement {
+    setConfig(config) { this._cfg = { ...(config || {}) }; this._update(); }
+    set hass(hass) { this._hass = hass; this._update(); }
+    connectedCallback() { this._update(); }
+    _lang() {
+      const loc = this._hass && this._hass.locale;
+      return String((loc && loc.language) || (this._hass && this._hass.language) || '').startsWith('he') ? 'he' : 'en';
+    }
+    async _update() {
+      if (!this._cfg) return;
+      if (!this._form) {
+        if (this._building) return;
+        this._building = true;
+        const ok = await loadHaForm();
+        this._building = false;
+        if (!ok) { this.textContent = 'Use the code editor (YAML) for this card.'; return; }
+        this._form = document.createElement('ha-form');
+        this._form.addEventListener('value-changed', e => {
+          e.stopPropagation();
+          this._cfg = editorConfig(this.constructor.kind, this._cfg, e.detail.value);
+          this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._cfg }, bubbles: true, composed: true }));
+        });
+        this.textContent = '';
+        this.appendChild(this._form);
+      }
+      const lang = this._lang(), t = ED[lang], kind = this.constructor.kind;
+      this._form.hass = this._hass;
+      this._form.schema = editorSchema(kind, lang);
+      this._form.data = editorData(kind, this._cfg);
+      this._form.computeLabel = s => t[s.name] || s.name;
+      this._form.computeHelper = s => ({ title: t.h_title, height: t.h_height, lat: t.h_latlng, lng: t.h_latlng, addon: t.h_addon, url: t.h_url })[s.name];
+    }
+  }
+  class NowcastEditor extends RainRadarEditor { static get kind() { return 'nowcast'; } }
+  class MapEditor extends RainRadarEditor { static get kind() { return 'map'; } }
+  if (!customElements.get('rain-radar-card-editor')) customElements.define('rain-radar-card-editor', NowcastEditor);
+  if (!customElements.get('rain-radar-map-card-editor')) customElements.define('rain-radar-map-card-editor', MapEditor);
 }
