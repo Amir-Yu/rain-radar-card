@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<!-- Map card with a fake hass. Its "ingress" points at a local add-on server:
+     run `python3 server.py` in israeliWeather2day (port 8002), serve this repo, open this page.
+     ?dark=1  ?lang=he  ?w=360  ?title=0  ?fail=1 (both ingress routes refused)  ?noaddon=1  ?debug=1 -->
+<style>:root{--primary-text-color:#212121;--secondary-text-color:#727272;--card-background-color:#fff;--divider-color:#e0e0e0;--primary-color:#03a9f4;--secondary-background-color:#f0f0f0}
+body.dark{--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--divider-color:#383838;--secondary-background-color:#282828;background:#111}
+body{margin:0;padding:8px;font-family:system-ui;background:#fafafa}ha-card{display:block;background:var(--card-background-color);border-radius:12px}</style>
+<div id="wrap" style="width:480px"><rain-radar-map-card></rain-radar-map-card></div>
+<script type="module">
+import '../rain-radar-card.js';
+window.addEventListener('error', e => console.log('ERR', e.message)); window.addEventListener('unhandledrejection', e => console.log('REJ', e.reason && e.reason.stack || e.reason));
+const q = new URLSearchParams(location.search);
+const dark = q.get('dark') === '1';
+if (dark) document.body.classList.add('dark');
+if (q.get('w')) document.getElementById('wrap').style.width = q.get('w') + 'px';
+const base = q.get('base') || 'http://localhost:8002/';
+const el = document.querySelector('rain-radar-map-card');
+el.setConfig(q.get('title') === '0' ? { title: false } : {});
+window.wsLog = [];
+el.hass = {
+  locale: { language: q.get('lang') || 'en' }, themes: { darkMode: dark },
+  config: { latitude: 32.0853, longitude: 34.7818 },
+  states: q.get('noaddon') ? {} : { 'sensor.rain_radar_summary': { state: 'x', attributes: { addon: 'local_israeli_weather' } } },
+  callWS: async m => {
+    console.log("WS", JSON.stringify(m));
+    wsLog.push(m.type + (m.endpoint ? ' ' + m.endpoint : ''));
+    if (q.get('fail')) throw { code: 'unauthorized', message: 'Unauthorized' };
+    if (m.type === 'supervisor/ingress/info') return { ingress_url: base };
+    if (m.type === 'supervisor/ingress/session') return { session: 'fake' };
+    return null;
+  },
+};
+</script>
+<pre id="dbg" style="font-size:11px;color:#888;white-space:pre-wrap"></pre>
+<script type="module">
+if (new URLSearchParams(location.search).get('debug')) setTimeout(() => {
+  const el = document.querySelector('rain-radar-map-card');
+  const f = el.shadowRoot.querySelector('iframe');
+  document.getElementById('dbg').textContent = 'ws: ' + (window.wsLog || []).join(', ') + '\niframe: ' + (f ? f.src : '(none)') + '\ncookie: ' + document.cookie + '\nstate: ' + JSON.stringify({ h: !!el._hass, c: el._cfg, e: el._error, built: el._built }) + '\n' + el.shadowRoot.innerHTML.slice(-400);
+}, 2500);
+</script>

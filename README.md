@@ -1,13 +1,15 @@
 # Rain Radar Card
 
-A Home Assistant dashboard card for Israel's rain nowcast. It shows when rain starts or stops at home, 6 hours of rain bars (radar solid, model hatched), dry windows to walk in, current conditions and the next hours. It follows your theme (light/dark) and switches to Hebrew right-to-left when HA's language is Hebrew.
+Home Assistant dashboard cards for Israel's rain: **Rain Radar** (the nowcast, below) and **[Rain Radar Map](#rain-radar-map-card)** (the live radar map in a tile).
+
+The Rain Radar card shows Israel's rain nowcast. It shows when rain starts or stops at home, 6 hours of rain bars (radar solid, model hatched), dry windows to walk in, current conditions and the next hours. It follows your theme (light/dark) and switches to Hebrew right-to-left when HA's language is Hebrew.
 
 <p>
 <img src="images/card-light.png" alt="Rain Radar Card, light theme" width="360">
 <img src="images/card-dark.png" alt="Rain Radar Card, dark theme" width="360">
 </p>
 
-**It needs the [Israeli Weather Radar add-on](https://github.com/Amir-Yu/israeliWeather2day)**, which creates `sensor.rain_radar_summary`. The card only displays that sensor; it makes no network requests of its own.
+**It needs the [Israeli Weather Radar add-on](https://github.com/Amir-Yu/israeliWeather2day)**, which creates `sensor.rain_radar_summary`. The Rain Radar card only displays that sensor; it makes no network requests of its own.
 
 ## Install (HACS)
 
@@ -35,6 +37,37 @@ entity: sensor.rain_radar_summary
 | `show_current` | `true` | Current conditions from the nearest IMS town |
 | `show_hourly` | `true` | Next hours strip |
 
+## Rain Radar Map card
+
+The add-on's live radar map in a dashboard tile: the radar loop over your home, with the timeline. The ⤢ button opens the full map in the **Rain radar** sidebar panel.
+
+<img src="images/map-card.png" alt="Rain Radar Map card: the radar map over central Israel with the playback timeline" width="480">
+
+It loads the map through Home Assistant's own login (ingress), so it needs no open port or certificate. It works for **non-admin users** too.
+
+**Needs:** Israeli Weather Radar add-on **1.6.0** or newer. That version puts its slug on `sensor.rain_radar_summary`, so the card finds the add-on by itself. It also makes the add-on's panel available to every user. The per-user access check needs a recent Home Assistant (the `supervisor/ingress/*` commands). On older versions the card falls back to the admin-only route.
+
+```yaml
+type: custom:rain-radar-map-card
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `title` | "Rain radar" / "מכ״ם גשם" | Heading. `false` hides it (the ⤢ button then floats on the map) |
+| `height` | `240` | Map height in px (masonry dashboards). In a sections dashboard, resize the card instead |
+| `zoom` | `8` | Map zoom |
+| `lat`, `lng` | HA's Home location | Map centre |
+| `theme` | follows HA | `light` or `dark` to force one |
+| `play` | `true` | `false` starts paused |
+| `timeline` | `true` | `false` starts with the timeline collapsed (the frame time is hidden) |
+| `entity` | `sensor.rain_radar_summary` | The sensor the add-on slug is read from |
+| `addon` | from the sensor | The add-on slug (e.g. `a0d7b954_israeli_weather`), if the sensor isn't available |
+| `url` | | Skip ingress and load this URL instead, e.g. the add-on's port 8443 page. Its own query parameters win |
+
+In tiles under 420 px wide, the map drops the locate and refresh buttons and the layer tag so the time stays readable. The page refreshes itself.
+
+If the card says it can't open the map, the message shows Home Assistant's reason. For a non-admin user this usually means the add-on is older than 1.6.0.
+
 ## Notes
 
 The screenshots use sample data for the Tel Aviv coast.
@@ -45,6 +78,6 @@ The screenshots use sample data for the Tel Aviv coast.
 
 ## Development
 
-`npm test` (or `node --test tests/`) runs the model tests with Node 18+. `tests/harness.html` renders the card with a fake `hass` for a visual check. Serve the repo root and open it; add `?dark=1`, `?lang=he`.
+`npm test` (or `node --test tests/`) runs the model tests with Node 18+. `tests/harness.html` renders the card with a fake `hass` for a visual check. Serve the repo root and open it; add `?dark=1`, `?lang=he`. `tests/map-harness.html` does the same for the map card: its fake ingress points at a local add-on server (`python3 server.py` in israeliWeather2day, port 8002). Options are listed at the top of the file.
 
 Data: [Israel Meteorological Service](https://ims.gov.il), [Open-Meteo](https://open-meteo.com). License: MIT.

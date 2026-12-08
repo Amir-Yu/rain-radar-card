@@ -207,3 +207,200 @@ if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined')
   window.customCards = window.customCards || [];
   if (!window.customCards.some(c => c.type === 'rain-radar-card')) window.customCards.push({ type: 'rain-radar-card', name: 'Rain Radar', description: 'Rain nowcast from sensor.rain_radar_summary', documentationURL: 'https://github.com/Amir-Yu/rain-radar-card' });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Rain Radar Map card: the add-on's radar map in a dashboard tile, through HA's own login
+// (ingress). Works for non-admin users: it uses the per-add-on ingress commands, which HA
+// allows for any user when the add-on's panel isn't admin-only (add-on 1.6.0+).
+// ---------------------------------------------------------------------------------------------
+const MT = {
+  en: { title: 'Rain radar', open: 'Open full map', noAddon: 'Rain radar add-on not found. Update the Israeli Weather Radar add-on to 1.6.0 or newer, or set "addon:" in the card.',
+        noAccess: 'Cannot open the rain radar map', hint: 'Update the add-on to 1.6.0 or newer (it allows non-admin users), or set "url:" in the card.' },
+  he: { title: 'מכ״ם גשם', open: 'פתח מפה מלאה', noAddon: 'התוסף של מכ״ם הגשם לא נמצא. עדכן את Israeli Weather Radar לגרסה 1.6.0 ומעלה, או הגדר "addon:" בכרטיס.',
+        noAccess: 'לא ניתן לפתוח את מפת המכ״ם', hint: 'עדכן את התוסף לגרסה 1.6.0 ומעלה (היא מאפשרת גישה למשתמשים שאינם מנהלים), או הגדר "url:" בכרטיס.' },
+};
+
+export const DEFAULT_SUMMARY = 'sensor.rain_radar_summary';
+
+// The add-on slug: the card's `addon:` option, else the `addon` attribute the add-on puts on its summary sensor.
+export function addonSlugOf(hass, cfg = {}) {
+  if (cfg.addon) return String(cfg.addon);
+  const st = hass && hass.states && hass.states[cfg.entity || DEFAULT_SUMMARY];
+  const a = st && st.attributes && st.attributes.addon;
+  return a ? String(a) : null;
+}
+
+// URL parameters for the map page: a pure viewer, centred on Home, following HA's theme.
+export function mapParams(hass, cfg = {}) {
+  const c = (hass && hass.config) || {};
+  const num = v => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const lat = num(cfg.lat) ?? num(c.latitude);
+  const lng = num(cfg.lng) ?? num(c.longitude);
+  const dark = cfg.theme === 'dark' || (cfg.theme !== 'light' && !!(hass && hass.themes && hass.themes.darkMode));
+  const p = new URLSearchParams({ embed: '1', controls: '0', tools: '0', theme: dark ? 'dark' : 'light', play: cfg.play === false ? '0' : '1' });
+  if (lat !== null && lng !== null) { p.set('lat', lat.toFixed(4)); p.set('lng', lng.toFixed(4)); }
+  p.set('zoom', String(num(cfg.zoom) ?? 8));
+  if (cfg.timeline === false) p.set('timeline', '0');
+  return p;
+}
+
+// base: the add-on's ingress_url ("/api/hassio_ingress/<token>/") or the card's `url:`.
+export function mapUrl(base, hass, cfg = {}) {
+  const b = String(base);
+  const [path, query = ''] = b.split('?');
+  const p = mapParams(hass, cfg);
+  for (const [k, v] of new URLSearchParams(query)) p.set(k, v);   // the user's own url params win
+  return `${path}?${p}`;
+}
+
+// Opens an ingress session for `slug` and returns { url, session, keep } where keep(session) revalidates.
+// New HA: supervisor/ingress/* (any user, if the add-on panel isn't admin-only).
+// Older HA: the supervisor/api passthrough (admins; on some versions non-admins too).
+export async function openIngress(callWS, slug) {
+  try {
+    const info = await callWS({ type: 'supervisor/ingress/info', slug });
+    const s = await callWS({ type: 'supervisor/ingress/session', slug });
+    return { url: info.ingress_url, session: s.session,
+             keep: session => callWS({ type: 'supervisor/ingress/validate_session', session }) };
+  } catch (e) {
+    let info, s;
+    try {
+      info = await callWS({ type: 'supervisor/api', endpoint: `/addons/${slug}/info`, method: 'get' });
+      s = await callWS({ type: 'supervisor/api', endpoint: '/ingress/session', method: 'post' });
+    } catch (e2) { throw e; }   // report the first error: the new path is the one that should work
+    return { url: info.ingress_url, session: s.session,
+             keep: session => callWS({ type: 'supervisor/api', endpoint: '/ingress/validate_session', method: 'post', data: { session } }) };
+  }
+}
+
+export function ingressCookie(session, https) {
+  return `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict${https ? ';Secure' : ''}`;
+}
+
+const MAP_STYLE = `
+:host { display: block; height: 100%; }
+ha-card { height: 100%; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+.head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 16px; color: var(--primary-text-color, #212121); }
+.head .t { flex: 1; font-size: 1.1em; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open { border: 0; background: none; cursor: pointer; padding: 4px; border-radius: 50%; color: var(--secondary-text-color, #727272); line-height: 0; }
+.open:hover { background: var(--secondary-background-color, rgba(127,127,127,.15)); }
+.open svg { width: 22px; height: 22px; fill: currentColor; }
+.map { position: relative; flex: 1; min-height: var(--rrm-h, 240px); background: var(--secondary-background-color, #e5e5e5); }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.float { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 1; background: var(--card-background-color, #fff); box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.msg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 16px; text-align: center; color: var(--secondary-text-color, #727272); font-size: .9em; }
+.msg b { color: var(--primary-text-color, #212121); font-weight: 500; }
+`;
+const EXPAND_ICON = '<svg viewBox="0 0 24 24"><path d="M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z"/></svg>';
+
+if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined') {
+  class RainRadarMapCard extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: 'open' }); this._cfg = null; }
+    static getStubConfig() { return {}; }
+    setConfig(config) {
+      this._cfg = { ...(config || {}) };
+      clearInterval(this._timer); this._timer = null;
+      this._src = null; this._base = null; this._slug = null; this._error = null; this._built = false;
+      this._render();
+    }
+    set hass(hass) {
+      const first = !this._hass;
+      this._hass = hass;
+      if (first || !this._built) this._render();
+      if (this._base) {   // e.g. HA switched light/dark: reload the map in the new theme
+        const src = mapUrl(this._base, hass, this._cfg);
+        if (src !== this._src) { this._src = src; this._showFrame(src); }
+      }
+      this._maybeLoad();
+    }
+    getCardSize() { return Math.ceil((Number(this._cfg && this._cfg.height) || 240) / 50) + 1; }
+    getGridOptions() { return { columns: 12, rows: 5, min_rows: 3, min_columns: 4 }; }
+    connectedCallback() { this._maybeLoad(); }
+    disconnectedCallback() {
+      clearInterval(this._timer); this._timer = null;
+      this._src = null; this._base = null; this._loading = null;   // reopen the session when shown again
+      const f = this.shadowRoot.querySelector('iframe'); if (f) f.remove();
+    }
+    _lang() {
+      const loc = this._hass && this._hass.locale;
+      const lg = String((loc && loc.language) || (this._hass && this._hass.language) || '');
+      return lg.startsWith('he') ? 'he' : 'en';
+    }
+    _render() {
+      if (!this._cfg || !this._hass) return;
+      const lang = this._lang(), t = MT[lang];
+      const title = this._cfg.title === undefined || this._cfg.title === null ? t.title : this._cfg.title;
+      const h = Number(this._cfg.height) || 240;
+      const btn = `<button class="open${title ? '' : ' float'}" title="${esc(t.open)}" aria-label="${esc(t.open)}">${EXPAND_ICON}</button>`;
+      this.shadowRoot.innerHTML = `<style>${MAP_STYLE}</style><ha-card dir="${lang === 'he' ? 'rtl' : 'ltr'}">`
+        + (title ? `<div class="head"><span class="t">${esc(title)}</span>${btn}</div>` : '')
+        + `<div class="map" style="--rrm-h:${h}px">${title ? '' : btn}</div></ha-card>`;
+      this.shadowRoot.querySelector('.open').addEventListener('click', () => this._openPanel());
+      this._built = true;
+      if (this._error) this._showError(this._error); else if (this._src) this._showFrame(this._src);
+    }
+    _openPanel() {
+      if (this._cfg.url && !this._slug) { window.open(mapUrl(this._cfg.url, this._hass, { ...this._cfg, timeline: true }), '_blank'); return; }
+      const slug = this._slug || addonSlugOf(this._hass, this._cfg);
+      if (!slug) return;
+      history.pushState(null, '', `/${slug}`);   // the add-on's sidebar panel
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+    }
+    async _maybeLoad() {
+      if (!this._hass || !this._cfg || !this.isConnected || this._src || this._loading || this._error) return;
+      if (this._cfg.url) { this._base = this._cfg.url; this._src = mapUrl(this._base, this._hass, this._cfg); this._showFrame(this._src); return; }
+      const slug = addonSlugOf(this._hass, this._cfg);
+      if (!slug) { this._showNoAddon(); return; }   // not sticky: the sensor may show up later
+      this._slug = slug;
+      this._loading = (async () => {
+        try {
+          const ing = await openIngress(m => this._hass.callWS(m), slug);
+          this._session = ing.session;
+          this._setCookie();
+          clearInterval(this._timer);
+          // Keep the session alive (HA's own ingress panel does the same every minute).
+          this._timer = setInterval(async () => {
+            try { await ing.keep(this._session); this._setCookie(); }
+            catch (e) { clearInterval(this._timer); this._src = null; this._base = null; this._loading = null; this._maybeLoad(); }
+          }, 60000);
+          this._base = ing.url;
+          this._src = mapUrl(ing.url, this._hass, this._cfg);
+          this._showFrame(this._src);
+        } catch (e) {
+          this._showError({ message: (e && (e.message || e.code)) || String(e) });
+        } finally { this._loading = null; }
+      })();
+    }
+    _setCookie() { document.cookie = ingressCookie(this._session, location.protocol === 'https:'); }
+    _showFrame(src) {
+      const box = this.shadowRoot.querySelector('.map'); if (!box) return;
+      box.querySelectorAll('.msg').forEach(m => m.remove());
+      let f = box.querySelector('iframe');
+      if (!f) {
+        f = document.createElement('iframe');
+        f.title = MT[this._lang()].title;
+        f.setAttribute('allow', 'geolocation');
+        f.setAttribute('loading', 'lazy');   // the map page loads only when the card scrolls into view
+        box.appendChild(f);
+      }
+      if (f.getAttribute('src') !== src) f.setAttribute('src', src);
+    }
+    _showMsg(html) {
+      const box = this.shadowRoot.querySelector('.map'); if (!box) return;
+      const old = box.querySelector('.msg');
+      if (old && old.dataset.key === html) return;   // unchanged: don't rebuild on every hass update
+      box.querySelectorAll('iframe,.msg').forEach(m => m.remove());
+      const d = document.createElement('div'); d.className = 'msg'; d.innerHTML = html; d.dataset.key = html;
+      box.appendChild(d);
+    }
+    _showNoAddon() { this._showMsg(`<span>${esc(MT[this._lang()].noAddon)}</span>`); }
+    _showError(err) {
+      this._error = err;
+      const t = MT[this._lang()];
+      this._showMsg(`<b>${esc(t.noAccess)}</b><span>${esc(err.message)}</span><span>${esc(t.hint)}</span>`);
+    }
+  }
+  if (!customElements.get('rain-radar-map-card')) customElements.define('rain-radar-map-card', RainRadarMapCard);
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some(c => c.type === 'rain-radar-map-card')) window.customCards.push({ type: 'rain-radar-map-card', name: 'Rain Radar Map', description: 'Live rain radar map from the Israeli Weather Radar add-on', preview: false, documentationURL: 'https://github.com/Amir-Yu/rain-radar-card' });
+}
