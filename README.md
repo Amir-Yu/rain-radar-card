@@ -2,6 +2,8 @@
 
 Home Assistant dashboard cards for Israel's rain: **Rain Radar** (the nowcast, below) and **[Rain Radar Map](#rain-radar-map-card)** (the live radar map in a tile).
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R5W72C4HNU)
+
 The Rain Radar card shows Israel's rain nowcast. It shows when rain starts or stops at home, 6 hours of rain bars (radar solid, model hatched), dry windows to walk in, current conditions and the next hours. It follows your theme (light/dark) and switches to Hebrew right-to-left when HA's language is Hebrew.
 
 <p>
@@ -77,6 +79,10 @@ time_format: relative
 | `addon` | from the sensor | The add-on slug (e.g. `a0d7b954_israeli_weather`), if the sensor isn't available |
 | `url` | | Skip ingress and load this URL instead, e.g. the add-on's port 8443 page. Its own query parameters win |
 
+<img src="images/map-tile.jpg" alt="A small map tile with the compact timeline layout" width="480">
+
+*The `compact` timeline layout in a small tile, on a dark base map (the card follows the add-on's map settings).*
+
 Layer tags show only when they fit whole. In the `row` layout, tiles under 420 px wide also drop the locate and refresh buttons. The page refreshes itself.
 
 If the card says it can't open the map, the message shows Home Assistant's reason. For a non-admin user this usually means the add-on is older than 1.6.0.
@@ -86,11 +92,17 @@ If the card says it can't open the map, the message shows Home Assistant's reaso
 The screenshots use sample data for the Tel Aviv coast.
 
 - Bars: solid = radar nowcast (next ~1 h), hatched = Open-Meteo model. Height = intensity (light < 2.5 mm/h, moderate < 10, heavy above).
-- In Hebrew, the card's labels are translated; the headline and dry-window text come from the add-on and are English for now.
+- In Hebrew, the card's labels are translated. The headline and dry-window text come from the add-on: set its `language` option to `he` (add-on 1.5.2+) to get them in Hebrew too.
 - If the sensor doesn't exist the card says "Entity not found"; if the add-on is stopped it says "Unavailable".
 
 ## Development
 
 `npm test` (or `node --test tests/`) runs the model tests with Node 18+. `tests/harness.html` renders the card with a fake `hass` for a visual check. Serve the repo root and open it; add `?dark=1`, `?lang=he`. `tests/map-harness.html` does the same for the map card: its fake ingress points at a local add-on server (`python3 server.py` in israeliWeather2day, port 8002). Options are listed at the top of the file.
+
+## Support
+
+A free hobby project. If it keeps you dry, you can buy me a coffee:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R5W72C4HNU)
 
 Data: [Israel Meteorological Service](https://ims.gov.il), [Open-Meteo](https://open-meteo.com). License: MIT.
