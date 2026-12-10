@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addonSlugOf, mapParams, mapUrl, openIngress, ingressCookie } from '../rain-radar-card.js';
+import { isSafeMapUrl, addonSlugOf, mapParams, mapUrl, openIngress, ingressCookie } from '../rain-radar-card.js';
 
 const hass = (over = {}) => ({
   config: { latitude: 32.0853, longitude: 34.7818 },
@@ -120,4 +120,17 @@ test('map params: timeline layout and time label pass through, unknown values dr
   assert.equal(p.get('tl'), 'stacked'); assert.equal(p.get('time'), 'time');
   const q = mapParams(hass(), { timeline_layout: 'huge', time_format: 'x' });
   assert.equal(q.has('tl'), false); assert.equal(q.has('time'), false);
+});
+
+test('addon slug: anything that is not a plain slug is refused', () => {
+  for (const bad of ['../x', 'a/b', '.hidden', 'a b', 'x?y=1'])
+    assert.equal(addonSlugOf(hass(), { addon: bad }), null, bad);
+  assert.equal(addonSlugOf(hass({ states: { 'sensor.rain_radar_summary': { attributes: { addon: '../evil' } } } }), {}), null);
+});
+
+test('map url option: only http(s) or a local path', () => {
+  for (const ok of ['https://ha.example:8443/', 'http://192.168.1.5:8002/', '/api/hassio_ingress/T/', '/local/map.html'])
+    assert.equal(isSafeMapUrl(ok), true, ok);
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.com/', '/\\evil.com', 'ftp://x', 'https://', ' javascript:x', ''])
+    assert.equal(isSafeMapUrl(bad), false, bad);
 });

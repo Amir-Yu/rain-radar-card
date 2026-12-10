@@ -224,11 +224,23 @@ const MT = {
 export const DEFAULT_SUMMARY = 'sensor.rain_radar_summary';
 
 // The add-on slug: the card's `addon:` option, else the `addon` attribute the add-on puts on its summary sensor.
+// A slug is used in an API path and in history.pushState: letters, digits, "_", "-", "." only (no "/" or "..").
+const SLUG = /^(?!\.)[\w.-]+$/;
 export function addonSlugOf(hass, cfg = {}) {
-  if (cfg.addon) return String(cfg.addon);
-  const st = hass && hass.states && hass.states[cfg.entity || DEFAULT_SUMMARY];
-  const a = st && st.attributes && st.attributes.addon;
-  return a ? String(a) : null;
+  let a = cfg.addon;
+  if (!a) {
+    const st = hass && hass.states && hass.states[cfg.entity || DEFAULT_SUMMARY];
+    a = st && st.attributes && st.attributes.addon;
+  }
+  a = a ? String(a) : null;
+  return a && SLUG.test(a) ? a : null;
+}
+
+// The `url:` option goes into an iframe and window.open: only http(s) or a path on this server
+// (never javascript:, data:, or "//host").
+export function isSafeMapUrl(u) {
+  const s = String(u).trim();
+  return /^https?:\/\/[^\s/]/i.test(s) || /^\/(?![/\\])/.test(s);
 }
 
 export const TL_LAYOUTS = ['compact', 'stacked', 'row', 'minimal'];
@@ -306,6 +318,7 @@ if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined')
     static getConfigElement() { return document.createElement('rain-radar-map-card-editor'); }
     setConfig(config) {
       this._cfg = { ...(config || {}) };
+      if (this._cfg.url && !isSafeMapUrl(this._cfg.url)) throw new Error('url must start with http://, https:// or /');
       clearInterval(this._timer); this._timer = null;
       this._src = null; this._base = null; this._slug = null; this._error = null; this._built = false;
       this._render();
@@ -347,7 +360,7 @@ if (typeof HTMLElement !== 'undefined' && typeof customElements !== 'undefined')
       if (this._error) this._showError(this._error); else if (this._src) this._showFrame(this._src);
     }
     _openPanel() {
-      if (this._cfg.url && !this._slug) { window.open(mapUrl(this._cfg.url, this._hass, { ...this._cfg, timeline: true }), '_blank'); return; }
+      if (this._cfg.url && !this._slug) { window.open(mapUrl(this._cfg.url, this._hass, { ...this._cfg, timeline: true }), '_blank', 'noopener,noreferrer'); return; }
       const slug = this._slug || addonSlugOf(this._hass, this._cfg);
       if (!slug) return;
       history.pushState(null, '', `/${slug}`);   // the add-on's sidebar panel
